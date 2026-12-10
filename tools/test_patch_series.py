@@ -79,9 +79,16 @@ class PatchSeriesTest(unittest.TestCase):
     def test_837_preserves_published_feature_series_provenance(self):
         from export_patches import patch_mail, patch_subject
         root = Path(__file__).resolve().parents[1]
-        previous = patch_directory(root, 'v8.36.3')
-        candidate = patch_directory(root, 'v8.37.3')
-        self.assertEqual(candidate, root / 'patches/signal-8.37')
+        self.check_series(root, 'v8.36.3', 'v8.37.3', 'signal-8.37')
+
+    def test_838_preserves_published_feature_series_provenance(self):
+        self.check_series(Path(__file__).resolve().parents[1], 'v8.37.3', 'v8.38.4', 'signal-8.38')
+
+    def check_series(self, root, previous_tag, candidate_tag, directory):
+        from export_patches import patch_mail, patch_subject
+        previous = patch_directory(root, previous_tag)
+        candidate = patch_directory(root, candidate_tag)
+        self.assertEqual(candidate, root / 'patches' / directory)
         originals = sorted(previous.glob('*.patch'))
         self.assertEqual([p.name for p in originals], sorted(p.name for p in candidate.glob('*.patch')))
         for original in originals:
