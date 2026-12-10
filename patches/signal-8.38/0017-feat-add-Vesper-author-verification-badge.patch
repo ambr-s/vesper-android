@@ -1,0 +1,208 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vesper Materializer <vesper-materializer@users.noreply.github.com>
+Date: Thu, 6 Aug 2026 07:45:12 +0000
+Subject: [PATCH 17/38] feat: add Vesper author verification badge
+
+Signed-off-by: Vesper Materializer <vesper-materializer@users.noreply.github.com>
+---
+ .../securesms/components/FromTextView.java    |  2 +-
+ .../contacts/paged/ContactSearchModels.kt     |  2 +-
+ .../conversation/ConversationHeaderView.kt    |  3 +-
+ .../conversation/ConversationTitleView.java   |  2 +-
+ .../securesms/recipients/Recipient.kt         |  8 ++++-
+ .../recipients/VesperVerifiedRecipients.kt    | 20 +++++++++++++
+ .../landing/StoriesLandingRepository.kt       |  1 +
+ .../stories/landing/StoriesLandingScreen.kt   |  2 +-
+ .../stories/landing/StoriesLandingState.kt    |  3 +-
+ .../VesperVerifiedRecipientsTest.kt           | 30 +++++++++++++++++++
+ 10 files changed, 66 insertions(+), 7 deletions(-)
+ create mode 100644 app/src/main/java/org/thoughtcrime/securesms/recipients/VesperVerifiedRecipients.kt
+ create mode 100644 app/src/test/java/org/thoughtcrime/securesms/recipients/VesperVerifiedRecipientsTest.kt
+
+diff --git a/app/src/main/java/org/thoughtcrime/securesms/components/FromTextView.java b/app/src/main/java/org/thoughtcrime/securesms/components/FromTextView.java
+index 0acb1474f2..e4e852dca5 100644
+--- a/app/src/main/java/org/thoughtcrime/securesms/components/FromTextView.java
++++ b/app/src/main/java/org/thoughtcrime/securesms/components/FromTextView.java
+@@ -63,7 +63,7 @@ public class FromTextView extends SimpleEmojiTextView {
+       builder.append(suffix);
+     }
+ 
+-    if (asThread && recipient.getShowVerified() && !showSelfAsYou) {
++    if (asThread && recipient.getShowVerifiedBadge() && !showSelfAsYou) {
+       Drawable official = ContextUtil.requireDrawable(getContext(), R.drawable.ic_official_20);
+       official.setBounds(0, 0, ViewUtil.dpToPx(20), ViewUtil.dpToPx(20));
+ 
+diff --git a/app/src/main/java/org/thoughtcrime/securesms/contacts/paged/ContactSearchModels.kt b/app/src/main/java/org/thoughtcrime/securesms/contacts/paged/ContactSearchModels.kt
+index a168388520..4369bfd6f6 100644
+--- a/app/src/main/java/org/thoughtcrime/securesms/contacts/paged/ContactSearchModels.kt
++++ b/app/src/main/java/org/thoughtcrime/securesms/contacts/paged/ContactSearchModels.kt
+@@ -699,7 +699,7 @@ object ContactSearchModels {
+       }
+ 
+       val recipient = getRecipient(model)
+-      val suffix: CharSequence? = if (recipient.isSystemContact && !recipient.showVerified) {
++      val suffix: CharSequence? = if (recipient.isSystemContact && !recipient.showVerifiedBadge) {
+         SpannableStringBuilder().apply {
+           val drawable = context.requireDrawable(CoreUiR.drawable.symbol_person_circle_24).apply {
+             setTint(ThemeUtil.getThemedColor(context, com.google.android.material.R.attr.colorOnSurface))
+diff --git a/app/src/main/java/org/thoughtcrime/securesms/conversation/ConversationHeaderView.kt b/app/src/main/java/org/thoughtcrime/securesms/conversation/ConversationHeaderView.kt
+index 4bf06ecd49..e05874b8c1 100644
+--- a/app/src/main/java/org/thoughtcrime/securesms/conversation/ConversationHeaderView.kt
++++ b/app/src/main/java/org/thoughtcrime/securesms/conversation/ConversationHeaderView.kt
+@@ -112,6 +112,7 @@ class ConversationHeaderView : AbstractComposeView {
+     val isSelf = recipient.isSelf
+     val isReleaseNotes = recipient.isReleaseNotes
+     val isOfficialAccount = recipient.showVerified
++    val showVerifiedBadge = recipient.showVerifiedBadge
+ 
+     val hasUsernameOrSharedName = recipient.hasUsernameOrSharedName
+ 
+@@ -134,7 +135,7 @@ class ConversationHeaderView : AbstractComposeView {
+       ConversationHeaderContent(
+         recipientId = recipient.id,
+         displayName = displayName,
+-        showVerified = isOfficialAccount,
++        showVerified = showVerifiedBadge,
+         isSystemContact = recipient.isSystemContact,
+         showChevron = recipient.isIndividual && !isOfficialAccount,
+         isSelf = isSelf,
+diff --git a/app/src/main/java/org/thoughtcrime/securesms/conversation/ConversationTitleView.java b/app/src/main/java/org/thoughtcrime/securesms/conversation/ConversationTitleView.java
+index 60ba228e2e..c562e0b9df 100644
+--- a/app/src/main/java/org/thoughtcrime/securesms/conversation/ConversationTitleView.java
++++ b/app/src/main/java/org/thoughtcrime/securesms/conversation/ConversationTitleView.java
+@@ -136,7 +136,7 @@ public class ConversationTitleView extends ConstraintLayout {
+       endDrawable = DrawableUtil.tint(endDrawable, ContextCompat.getColor(getContext(), R.color.signal_inverse_transparent_80));
+     }
+ 
+-    if (recipient != null && recipient.getShowVerified()) {
++    if (recipient != null && recipient.getShowVerifiedBadge()) {
+       endDrawable = ContextUtil.requireDrawable(getContext(), R.drawable.ic_official_24);
+     }
+ 
+diff --git a/app/src/main/java/org/thoughtcrime/securesms/recipients/Recipient.kt b/app/src/main/java/org/thoughtcrime/securesms/recipients/Recipient.kt
+index 79d61ab882..47317e837f 100644
+--- a/app/src/main/java/org/thoughtcrime/securesms/recipients/Recipient.kt
++++ b/app/src/main/java/org/thoughtcrime/securesms/recipients/Recipient.kt
+@@ -341,6 +341,12 @@ class Recipient(
+   /** Whether or not to show a special verified badge, indicating this is a special conversation (like release notes or note to self). */
+   val showVerified: Boolean = isReleaseNotes || isSelf
+ 
++  /** Whether this recipient should receive Vesper's verified badge without official-account behavior. */
++  val showVesperVerifiedBadge: Boolean = VesperVerifiedRecipients.contains(aciValue)
++
++  /** Whether to decorate this recipient's name with the existing verified badge artwork. */
++  val showVerifiedBadge: Boolean = showVerified || showVesperVerifiedBadge
++
+   /** The notification channel, if both set and supported by the system. Otherwise null. */
+   val notificationChannel: String? = if (!NotificationChannels.supported()) null else notificationChannelValue
+ 
+@@ -732,7 +738,7 @@ class Recipient(
+     return buildSpannedString {
+       append(name)
+ 
+-      if (showVerified) {
++      if (showVerifiedBadge) {
+         val verifiedBadge = context.requireDrawable(R.drawable.ic_official_28)
+         SpanUtil.appendSpacer(this, 8)
+         SpanUtil.appendCenteredImageSpanWithoutSpace(this, verifiedBadge, 28, 28)
+diff --git a/app/src/main/java/org/thoughtcrime/securesms/recipients/VesperVerifiedRecipients.kt b/app/src/main/java/org/thoughtcrime/securesms/recipients/VesperVerifiedRecipients.kt
+new file mode 100644
+index 0000000000..ebaf08f5ee
+--- /dev/null
++++ b/app/src/main/java/org/thoughtcrime/securesms/recipients/VesperVerifiedRecipients.kt
+@@ -0,0 +1,20 @@
++/*
++ * Copyright 2026 Vesper contributors
++ * SPDX-License-Identifier: AGPL-3.0-only
++ */
++
++package org.thoughtcrime.securesms.recipients
++
++import org.signal.core.models.ServiceId.ACI
++
++/**
++ * Recipients whose names receive Vesper's verified badge treatment.
++ *
++ * This is deliberately separate from Signal's official-account state so these
++ * recipients retain normal profile, safety-number, and conversation behavior.
++ */
++internal object VesperVerifiedRecipients {
++  fun contains(aci: ACI?): Boolean {
++    return aci != null && aci in vesperAuthorACIs
++  }
++}
+diff --git a/app/src/main/java/org/thoughtcrime/securesms/stories/landing/StoriesLandingRepository.kt b/app/src/main/java/org/thoughtcrime/securesms/stories/landing/StoriesLandingRepository.kt
+index b5dfcdd4b6..8322ad9622 100644
+--- a/app/src/main/java/org/thoughtcrime/securesms/stories/landing/StoriesLandingRepository.kt
++++ b/app/src/main/java/org/thoughtcrime/securesms/stories/landing/StoriesLandingRepository.kt
+@@ -254,6 +254,7 @@ object StoriesLandingRepository {
+         storyRecipient.isReleaseNotes -> StoryRow.Kind.RELEASE_NOTES
+         else -> StoryRow.Kind.INDIVIDUAL
+       },
++      showVerifiedBadge = !storyRecipient.isMyStory && !storyRecipient.isGroup && storyRecipient.showVerifiedBadge,
+       viewState = storyViewState,
+       isHidden = isHidden,
+       hasReplies = hasReplies,
+diff --git a/app/src/main/java/org/thoughtcrime/securesms/stories/landing/StoriesLandingScreen.kt b/app/src/main/java/org/thoughtcrime/securesms/stories/landing/StoriesLandingScreen.kt
+index 88d9b83022..0a3339bd7d 100644
+--- a/app/src/main/java/org/thoughtcrime/securesms/stories/landing/StoriesLandingScreen.kt
++++ b/app/src/main/java/org/thoughtcrime/securesms/stories/landing/StoriesLandingScreen.kt
+@@ -400,7 +400,7 @@ private fun StoryName(row: StoryRow, modifier: Modifier = Modifier) {
+ 
+   Box(modifier = modifier.testTag(StoriesLandingTestTags.STORY_NAME)) {
+     Emojifier(text = name) { annotatedText, inlineContent ->
+-      if (row.kind == StoryRow.Kind.RELEASE_NOTES) {
++      if (row.showVerifiedBadge) {
+         val officialIcon = InlineTextContent(Placeholder(20.sp, 20.sp, PlaceholderVerticalAlign.Center)) {
+           Icon(
+             imageVector = ImageVector.vectorResource(R.drawable.ic_official_20),
+diff --git a/app/src/main/java/org/thoughtcrime/securesms/stories/landing/StoriesLandingState.kt b/app/src/main/java/org/thoughtcrime/securesms/stories/landing/StoriesLandingState.kt
+index 89d0fce15a..3e4467ee9d 100644
+--- a/app/src/main/java/org/thoughtcrime/securesms/stories/landing/StoriesLandingState.kt
++++ b/app/src/main/java/org/thoughtcrime/securesms/stories/landing/StoriesLandingState.kt
+@@ -67,7 +67,8 @@ data class StoriesLandingState(
+     val sendingCount: Long,
+     val failureCount: Long,
+     val primaryStory: Story,
+-    val secondaryThumbnail: Thumbnail?
++    val secondaryThumbnail: Thumbnail?,
++    val showVerifiedBadge: Boolean = kind == Kind.RELEASE_NOTES
+   ) {
+ 
+     val status: Status
+diff --git a/app/src/test/java/org/thoughtcrime/securesms/recipients/VesperVerifiedRecipientsTest.kt b/app/src/test/java/org/thoughtcrime/securesms/recipients/VesperVerifiedRecipientsTest.kt
+new file mode 100644
+index 0000000000..cabe8990a8
+--- /dev/null
++++ b/app/src/test/java/org/thoughtcrime/securesms/recipients/VesperVerifiedRecipientsTest.kt
+@@ -0,0 +1,30 @@
++/*
++ * Copyright 2026 Vesper contributors
++ * SPDX-License-Identifier: AGPL-3.0-only
++ */
++
++package org.thoughtcrime.securesms.recipients
++
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import org.signal.core.models.ServiceId.ACI
++
++class VesperVerifiedRecipientsTest {
++
++  @Test
++  fun `configured author ACIs are Vesper verified`() {
++    assertTrue(vesperAuthorACIs.isNotEmpty())
++    vesperAuthorACIs.forEach { aci ->
++      assertTrue(VesperVerifiedRecipients.contains(aci))
++    }
++  }
++
++  @Test
++  fun `other ACIs and missing ACIs are not Vesper verified`() {
++    val otherAci = ACI.parseOrThrow("00000000-0000-4000-8000-000000000001")
++
++    assertFalse(VesperVerifiedRecipients.contains(otherAci))
++    assertFalse(VesperVerifiedRecipients.contains(null))
++  }
++}
