@@ -140,6 +140,11 @@ jobs:
         working-directory: work
         run: ./gradlew :lib:remote-config:testDebugUnitTest --stacktrace
 
+      - name: Test Labs visibility and toggle events
+        if: matrix.signal == 'v8.39.5'
+        working-directory: work
+        run: ./gradlew :feature:app-settings:testDebugUnitTest --tests '*LabsSettingsScreenTest' --stacktrace
+
       - name: Build release APKs
         working-directory: work
         run: ./gradlew :Signal-Android:assembleWebsiteProdRelease --stacktrace

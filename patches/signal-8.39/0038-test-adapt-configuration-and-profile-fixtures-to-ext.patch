@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: amber <amber@flourish.ch>
 Date: Fri, 13 Nov 2026 09:13:25 +0000
-Subject: [PATCH 38/38] test: adapt configuration and profile fixtures to
+Subject: [PATCH 38/39] test: adapt configuration and profile fixtures to
  extracted APIs
 
 Signed-off-by: amber <amber@flourish.ch>

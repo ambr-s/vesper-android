@@ -1,0 +1,104 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vesper Materializer <vesper-materializer@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 08:52:04 +0000
+Subject: [PATCH 39/39] fix: restrict the experimental Compose chat list switch
+ to internal users
+
+Signed-off-by: Vesper Materializer <vesper-materializer@users.noreply.github.com>
+---
+ .../app/labs/LabsSettingsRepository.kt         |  4 +++-
+ .../appsettings/labs/LabsSettingsScreen.kt     | 18 ++++++++++--------
+ .../appsettings/labs/LabsSettingsState.kt      |  3 ++-
+ .../appsettings/labs/LabsSettingsScreenTest.kt |  9 ++++++++-
+ 4 files changed, 23 insertions(+), 11 deletions(-)
+
+diff --git a/app/src/main/java/org/thoughtcrime/securesms/components/settings/app/labs/LabsSettingsRepository.kt b/app/src/main/java/org/thoughtcrime/securesms/components/settings/app/labs/LabsSettingsRepository.kt
+index a7bd52ec35..84c6612df7 100644
+--- a/app/src/main/java/org/thoughtcrime/securesms/components/settings/app/labs/LabsSettingsRepository.kt
++++ b/app/src/main/java/org/thoughtcrime/securesms/components/settings/app/labs/LabsSettingsRepository.kt
+@@ -6,6 +6,7 @@
+ package org.thoughtcrime.securesms.components.settings.app.labs
+ 
+ import org.signal.appsettings.labs.LabsSettingsState
++import org.signal.remoteconfig.RemoteConfig
+ import org.thoughtcrime.securesms.keyvalue.SignalStore
+ 
+ /**
+@@ -21,7 +22,8 @@ object LabsSettingsRepository {
+       betterSearch = SignalStore.labs.betterSearch,
+       starredMessages = SignalStore.labs.starredMessages,
+       improvedMessageDeletion = SignalStore.labs.improvedMessageDeletion,
+-      composeChatList = SignalStore.labs.composeChatList
++      composeChatList = SignalStore.labs.composeChatList,
++      isInternalUser = RemoteConfig.internalUser
+     )
+   }
+ 
+diff --git a/feature/app-settings/src/main/java/org/signal/appsettings/labs/LabsSettingsScreen.kt b/feature/app-settings/src/main/java/org/signal/appsettings/labs/LabsSettingsScreen.kt
+index ad1ef47a16..1e68ccd7eb 100644
+--- a/feature/app-settings/src/main/java/org/signal/appsettings/labs/LabsSettingsScreen.kt
++++ b/feature/app-settings/src/main/java/org/signal/appsettings/labs/LabsSettingsScreen.kt
+@@ -128,14 +128,16 @@ fun LabsSettingsScreen(
+         )
+       }
+ 
+-      item {
+-        Rows.ToggleRow(
+-          checked = state.composeChatList,
+-          text = "Compose chat list",
+-          label = "Replaces the chat list and archive with the in-progress Compose rewrite. Takes effect the next time the chat list is opened.",
+-          onCheckChanged = { onEvent(LabsSettingsEvent.ComposeChatListToggled(it)) },
+-          modifier = Modifier.testTag(LabsSettingsTestTags.ROW_COMPOSE_CHAT_LIST)
+-        )
++      if (state.isInternalUser) {
++        item {
++          Rows.ToggleRow(
++            checked = state.composeChatList,
++            text = "Compose chat list",
++            label = "Replaces the chat list and archive with the in-progress Compose rewrite. Takes effect the next time the chat list is opened.",
++            onCheckChanged = { onEvent(LabsSettingsEvent.ComposeChatListToggled(it)) },
++            modifier = Modifier.testTag(LabsSettingsTestTags.ROW_COMPOSE_CHAT_LIST)
++          )
++        }
+       }
+     }
+   }
+diff --git a/feature/app-settings/src/main/java/org/signal/appsettings/labs/LabsSettingsState.kt b/feature/app-settings/src/main/java/org/signal/appsettings/labs/LabsSettingsState.kt
+index 5c6f3b2915..e286b64dab 100644
+--- a/feature/app-settings/src/main/java/org/signal/appsettings/labs/LabsSettingsState.kt
++++ b/feature/app-settings/src/main/java/org/signal/appsettings/labs/LabsSettingsState.kt
+@@ -17,5 +17,6 @@ data class LabsSettingsState(
+   val betterSearch: Boolean = false,
+   val starredMessages: Boolean = false,
+   val improvedMessageDeletion: Boolean = false,
+-  val composeChatList: Boolean = false
++  val composeChatList: Boolean = false,
++  val isInternalUser: Boolean = false
+ )
+diff --git a/feature/app-settings/src/test/java/org/signal/appsettings/labs/LabsSettingsScreenTest.kt b/feature/app-settings/src/test/java/org/signal/appsettings/labs/LabsSettingsScreenTest.kt
+index 9c17016993..b262d7b20b 100644
+--- a/feature/app-settings/src/test/java/org/signal/appsettings/labs/LabsSettingsScreenTest.kt
++++ b/feature/app-settings/src/test/java/org/signal/appsettings/labs/LabsSettingsScreenTest.kt
+@@ -54,7 +54,7 @@ class LabsSettingsScreenTest {
+       LabsSettingsTestTags.ROW_COMPOSE_CHAT_LIST to LabsSettingsEvent.ComposeChatListToggled(true)
+     )
+ 
+-    setContent(LabsSettingsState())
++    setContent(LabsSettingsState(isInternalUser = true))
+ 
+     expected.forEach { (tag, event) ->
+       events.clear()
+@@ -65,6 +65,13 @@ class LabsSettingsScreenTest {
+     }
+   }
+ 
++  @Test
++  fun `external users cannot see the internal chat list switch`() {
++    setContent(LabsSettingsState(composeChatList = true))
++    scrollTo(LabsSettingsTestTags.ROW_IMPROVED_MESSAGE_DELETION)
++    composeTestRule.onNodeWithTag(LabsSettingsTestTags.ROW_COMPOSE_CHAT_LIST).assertDoesNotExist()
++  }
++
+   @Test
+   fun `toggled-on flags render as on`() {
+     setContent(LabsSettingsState(storyArchive = true))
