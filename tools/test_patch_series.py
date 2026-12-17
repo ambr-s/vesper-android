@@ -84,6 +84,9 @@ class PatchSeriesTest(unittest.TestCase):
     def test_838_preserves_published_feature_series_provenance(self):
         self.check_series(Path(__file__).resolve().parents[1], 'v8.37.3', 'v8.38.4', 'signal-8.38')
 
+    def test_839_preserves_published_feature_series_provenance(self):
+        self.check_series(Path(__file__).resolve().parents[1], 'v8.38.5', 'v8.39.5', 'signal-8.39')
+
     def check_series(self, root, previous_tag, candidate_tag, directory):
         from export_patches import patch_mail, patch_subject
         previous = patch_directory(root, previous_tag)
