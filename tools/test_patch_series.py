@@ -84,13 +84,17 @@ class PatchSeriesTest(unittest.TestCase):
     def test_838_preserves_published_feature_series_provenance(self):
         self.check_series(Path(__file__).resolve().parents[1], 'v8.37.3', 'v8.38.4', 'signal-8.38')
 
-    def check_series(self, root, previous_tag, candidate_tag, directory):
+    def test_839_preserves_published_feature_series_provenance(self):
+        self.check_series(Path(__file__).resolve().parents[1], 'v8.38.5', 'v8.39.5', 'signal-8.39',
+                          ('0039-fix-restrict-the-experimental-Compose-chat-list-swit.patch',))
+
+    def check_series(self, root, previous_tag, candidate_tag, directory, additions=()):
         from export_patches import patch_mail, patch_subject
         previous = patch_directory(root, previous_tag)
         candidate = patch_directory(root, candidate_tag)
         self.assertEqual(candidate, root / 'patches' / directory)
         originals = sorted(previous.glob('*.patch'))
-        self.assertEqual([p.name for p in originals], sorted(p.name for p in candidate.glob('*.patch')))
+        self.assertEqual([p.name for p in originals] + list(additions), sorted(p.name for p in candidate.glob('*.patch')))
         for original in originals:
             with self.subTest(patch=original.name):
                 old, new = original.read_bytes(), (candidate / original.name).read_bytes()
